@@ -1,0 +1,700 @@
+{
+  "entities": {
+    "AppConfig": {
+      "title": "AppConfig",
+      "description": "Global platform settings and official site configuration managed by the Founder.",
+      "type": "object",
+      "properties": {
+        "brandName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Official platform display name."
+        },
+        "announcementText": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Optional public announcement banner message."
+        },
+        "announcementActive": {
+          "type": "boolean",
+          "description": "Whether the announcement banner is shown to visitors."
+        },
+        "maintenanceMode": {
+          "type": "boolean",
+          "description": "Whether the platform is temporarily in maintenance mode for non-admin visitors."
+        },
+        "defaultLayout": {
+          "type": "integer",
+          "description": "Default number of player screens (1-110)."
+        },
+        "maxScreensAllowed": {
+          "type": "integer",
+          "description": "Maximum allowed screens for visitors (2-110)."
+        },
+        "allowPublicPresets": {
+          "type": "boolean",
+          "description": "Whether curated official streams are visible on the main workspace."
+        },
+        "adsEnabled": {
+          "type": "boolean",
+          "description": "Whether official AdSense ad units are enabled."
+        },
+        "adsenseClientId": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^(|ca-pub-[0-9]{10,20})$",
+          "description": "Optional Google AdSense Publisher ID."
+        },
+        "adsenseSlotId": {
+          "type": "string",
+          "maxLength": 30,
+          "pattern": "^[0-9]{0,20}$",
+          "description": "Optional Google AdSense Slot ID."
+        },
+        "upiId": {
+          "type": "string",
+          "maxLength": 100,
+          "pattern": "^(|[a-zA-Z0-9._\\-]{2,64}@[a-zA-Z0-9]{2,32})$",
+          "description": "Founder UPI ID (VPA) for direct Google Pay / PhonePe settlement."
+        },
+        "upiPayeeName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Payee display name shown in UPI apps."
+        },
+        "subscriptionsEnabled": {
+          "type": "boolean",
+          "description": "Whether subscription plans section and checkout are active."
+        },
+        "requireSubscription": {
+          "type": "boolean",
+          "description": "When true, non-subscribed non-founder users must hold an active subscription to load videos."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the Founder who last updated settings."
+        }
+      },
+      "required": [
+        "brandName",
+        "announcementText",
+        "announcementActive",
+        "maintenanceMode",
+        "defaultLayout",
+        "maxScreensAllowed",
+        "allowPublicPresets",
+        "adsEnabled",
+        "adsenseClientId",
+        "adsenseSlotId",
+        "updatedAt",
+        "updatedByUid"
+      ]
+    },
+    "CuratedStream": {
+      "title": "CuratedStream",
+      "description": "Official featured YouTube stream preset managed by the Founder.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Title of the official stream preset."
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Category label (e.g., Live News, Music, Education)."
+        },
+        "videoId": {
+          "type": "string",
+          "minLength": 11,
+          "maxLength": 11,
+          "pattern": "^[a-zA-Z0-9_\\-]{11}$",
+          "description": "11-character YouTube video ID."
+        },
+        "canonicalUrl": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 200,
+          "description": "Canonical YouTube watch URL."
+        },
+        "recommendedScreens": {
+          "type": "integer",
+          "description": "Recommended screen count (1-110)."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the curated stream is publicly visible."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the Founder who created this preset."
+        }
+      },
+      "required": [
+        "title",
+        "category",
+        "videoId",
+        "canonicalUrl",
+        "recommendedScreens",
+        "isActive",
+        "createdAt",
+        "updatedAt",
+        "createdByUid"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public-safe user account profile without PII (email is isolated in private/info).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "User display name."
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Profile avatar URL."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["member", "founder"],
+          "description": "Platform role (member for standard users, founder for bootstrapped admin)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "suspended"],
+          "description": "Account moderation status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Account creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp."
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Most recent sign-in server timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "photoUrl",
+        "role",
+        "status",
+        "createdAt",
+        "updatedAt",
+        "lastLoginAt"
+      ]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document storing user email and verification status.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Verified user email address."
+        },
+        "emailVerified": {
+          "type": "boolean",
+          "description": "Whether email is verified."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Update server timestamp."
+        }
+      },
+      "required": ["uid", "email", "emailVerified", "createdAt", "updatedAt"]
+    },
+    "SavedWorkspace": {
+      "title": "SavedWorkspace",
+      "description": "Saved multi-screen player preset belonging to a specific user.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Workspace label."
+        },
+        "videoId": {
+          "type": "string",
+          "minLength": 11,
+          "maxLength": 11,
+          "pattern": "^[a-zA-Z0-9_\\-]{11}$",
+          "description": "11-character YouTube video ID."
+        },
+        "canonicalUrl": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 200,
+          "description": "Canonical YouTube watch URL."
+        },
+        "screenCount": {
+          "type": "integer",
+          "description": "Number of screens (1-110)."
+        },
+        "syncEnabled": {
+          "type": "boolean",
+          "description": "Auto-sync preference."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Update server timestamp."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "title",
+        "videoId",
+        "canonicalUrl",
+        "screenCount",
+        "syncEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SupportMessage": {
+      "title": "SupportMessage",
+      "description": "User support ticket or feedback item managed in the Founder Inbox.",
+      "type": "object",
+      "properties": {
+        "senderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Sender Firebase Auth UID."
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Sender display name."
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Ticket subject."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "Ticket body."
+        },
+        "videoUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional YouTube URL referenced in report."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "resolved"],
+          "description": "Ticket resolution status."
+        },
+        "adminNotes": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Notes written by Founder Admin."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Update server timestamp."
+        }
+      },
+      "required": [
+        "senderUid",
+        "senderName",
+        "subject",
+        "message",
+        "videoUrl",
+        "status",
+        "adminNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Founder Admin audit trail recording platform configuration and moderation actions.",
+      "type": "object",
+      "properties": {
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the Founder performing the action."
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Action identifier."
+        },
+        "targetCollection": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Affected Firestore collection."
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Affected document ID."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240,
+          "description": "Human-readable action summary."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the event."
+        }
+      },
+      "required": [
+        "actorUid",
+        "action",
+        "targetCollection",
+        "targetId",
+        "summary",
+        "createdAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted admin marker document controlled exclusively by Founder.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Admin UID."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["founder", "admin"],
+          "description": "Admin role."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["uid", "role", "createdAt"]
+    },
+    "SubscriptionPayment": {
+      "title": "SubscriptionPayment",
+      "description": "Direct UPI (Google Pay / PhonePe) payment submission verified manually by the Founder.",
+      "type": "object",
+      "properties": {
+        "userUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Applicant Firebase Auth UID."
+        },
+        "userName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Applicant display name."
+        },
+        "planId": {
+          "type": "string",
+          "enum": ["1m", "2m", "3m", "6m", "12m"],
+          "description": "Subscription plan identifier."
+        },
+        "planLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Human-readable plan label."
+        },
+        "durationDays": {
+          "type": "integer",
+          "description": "Exact duration in days (30, 60, 90, 180, or 365)."
+        },
+        "amountInr": {
+          "type": "integer",
+          "description": "Exact plan price in INR (199, 299, 399, 499, or 899)."
+        },
+        "orderRef": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 40,
+          "pattern": "^MV-[A-Z0-9\\-]{3,36}$",
+          "description": "Unique order reference code."
+        },
+        "utrNumber": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 22,
+          "pattern": "^[A-Z0-9]{12,22}$",
+          "description": "Uppercase 12-22 character UPI UTR / Reference number."
+        },
+        "payerUpiId": {
+          "type": "string",
+          "maxLength": 100,
+          "pattern": "^(|[a-zA-Z0-9._\\-]{2,64}@[a-zA-Z0-9]{2,32})$",
+          "description": "Optional payer UPI ID for faster verification."
+        },
+        "upiIdUsed": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9._\\-]{2,64}@[a-zA-Z0-9]{2,32}$",
+          "description": "Founder UPI ID displayed during checkout."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"],
+          "description": "Verification status managed solely by the Founder."
+        },
+        "adminNotes": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Founder verification note."
+        },
+        "reviewedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$",
+          "description": "Founder UID who reviewed this payment."
+        },
+        "reviewedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when payment was approved or rejected."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "userUid",
+        "userName",
+        "planId",
+        "planLabel",
+        "durationDays",
+        "amountInr",
+        "orderRef",
+        "utrNumber",
+        "payerUpiId",
+        "upiIdUsed",
+        "status",
+        "adminNotes",
+        "reviewedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserSubscription": {
+      "title": "UserSubscription",
+      "description": "Active subscription entitlement granted exclusively by the Founder after payment verification.",
+      "type": "object",
+      "properties": {
+        "userUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "planId": {
+          "type": "string",
+          "enum": ["1m", "2m", "3m", "6m", "12m"],
+          "description": "Active plan identifier."
+        },
+        "planLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Human-readable plan label."
+        },
+        "amountInr": {
+          "type": "integer",
+          "description": "Plan price paid in INR."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "expired", "revoked"],
+          "description": "Subscription status."
+        },
+        "startsAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Subscription start timestamp."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Subscription expiry timestamp."
+        },
+        "lastPaymentId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Payment document ID that last activated or extended this plan."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Founder UID who last updated this subscription."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        }
+      },
+      "required": [
+        "userUid",
+        "planId",
+        "planLabel",
+        "amountInr",
+        "status",
+        "startsAt",
+        "expiresAt",
+        "lastPaymentId",
+        "updatedByUid",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/appConfig/{configId}": {
+      "schema": { "$ref": "#/entities/AppConfig" },
+      "description": "Global platform configuration (document ID: global)."
+    },
+    "/curatedStreams/{streamId}": {
+      "schema": { "$ref": "#/entities/CuratedStream" },
+      "description": "Official curated YouTube streams managed by Founder."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User account profiles without PII."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII subcollection storing user email."
+    },
+    "/users/{userId}/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/SavedWorkspace" },
+      "description": "User-saved multi-screen workspace presets."
+    },
+    "/users/{userId}/subscription/{subId}": {
+      "schema": { "$ref": "#/entities/UserSubscription" },
+      "description": "Founder-verified active subscription entitlement (doc ID: active)."
+    },
+    "/subscriptionPayments/{paymentId}": {
+      "schema": { "$ref": "#/entities/SubscriptionPayment" },
+      "description": "UPI payment proof submissions keyed deterministically as UTR-<utrNumber>."
+    },
+    "/supportMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/SupportMessage" },
+      "description": "User support tickets and broken link reports."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Founder-only audit trail."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin role registry."
+    }
+  }
+}

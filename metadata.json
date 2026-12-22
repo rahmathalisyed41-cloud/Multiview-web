@@ -1,0 +1,6 @@
+{
+  "name": "MultiView Video Browser",
+  "description": "Responsive multi-view video browser for playing a single YouTube video across 1 to 9 synchronized or independent player windows.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

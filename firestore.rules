@@ -1,0 +1,460 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isFounder() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'rahmathalisyed41@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (Synchronized with firebase-blueprint.json)
+    // -------------------------------------------------------------------------
+    function isValidAppConfig(data) {
+      return data.keys().hasAll([
+          'brandName', 'announcementText', 'announcementActive', 'maintenanceMode',
+          'defaultLayout', 'maxScreensAllowed', 'allowPublicPresets',
+          'adsEnabled', 'adsenseClientId', 'adsenseSlotId', 'updatedAt', 'updatedByUid'
+        ])
+        && data.keys().hasOnly([
+          'brandName', 'announcementText', 'announcementActive', 'maintenanceMode',
+          'defaultLayout', 'maxScreensAllowed', 'allowPublicPresets',
+          'adsEnabled', 'adsenseClientId', 'adsenseSlotId',
+          'upiId', 'upiPayeeName', 'subscriptionsEnabled', 'requireSubscription',
+          'updatedAt', 'updatedByUid'
+        ])
+        && data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 60
+        && data.announcementText is string && data.announcementText.size() <= 240
+        && data.announcementActive is bool
+        && data.maintenanceMode is bool
+        && data.defaultLayout is int && data.defaultLayout >= 1 && data.defaultLayout <= 110
+        && data.maxScreensAllowed is int && data.maxScreensAllowed >= 2 && data.maxScreensAllowed <= 110
+        && data.defaultLayout <= data.maxScreensAllowed
+        && data.allowPublicPresets is bool
+        && data.adsEnabled is bool
+        && data.adsenseClientId is string && data.adsenseClientId.size() <= 40
+        && data.adsenseClientId.matches('^(|ca-pub-[0-9]{10,20})$')
+        && data.adsenseSlotId is string && data.adsenseSlotId.size() <= 30
+        && data.adsenseSlotId.matches('^[0-9]{0,20}$')
+        && (!('upiId' in data) || (data.upiId is string && data.upiId.size() <= 100 && data.upiId.matches('^(|[a-zA-Z0-9._\\-]{2,64}@[a-zA-Z0-9]{2,32})$')))
+        && (!('upiPayeeName' in data) || (data.upiPayeeName is string && data.upiPayeeName.size() <= 80))
+        && (!('subscriptionsEnabled' in data) || data.subscriptionsEnabled is bool)
+        && (!('requireSubscription' in data) || data.requireSubscription is bool)
+        && data.updatedAt is timestamp && data.updatedAt == request.time
+        && data.updatedByUid is string && data.updatedByUid == request.auth.uid && isValidId(data.updatedByUid);
+    }
+
+    function matchesExactPlanPrice(data) {
+      return (data.planId == '1m' && data.durationDays == 30 && data.amountInr == 199)
+        || (data.planId == '2m' && data.durationDays == 60 && data.amountInr == 299)
+        || (data.planId == '3m' && data.durationDays == 90 && data.amountInr == 399)
+        || (data.planId == '6m' && data.durationDays == 180 && data.amountInr == 499)
+        || (data.planId == '12m' && data.durationDays == 365 && data.amountInr == 899);
+    }
+
+    function isValidSubscriptionPayment(data) {
+      return data.keys().hasAll([
+          'userUid', 'userName', 'planId', 'planLabel', 'durationDays', 'amountInr',
+          'orderRef', 'utrNumber', 'payerUpiId', 'upiIdUsed',
+          'status', 'adminNotes', 'reviewedByUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userUid', 'userName', 'planId', 'planLabel', 'durationDays', 'amountInr',
+          'orderRef', 'utrNumber', 'payerUpiId', 'upiIdUsed',
+          'status', 'adminNotes', 'reviewedByUid', 'reviewedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.userUid is string && isValidId(data.userUid)
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80
+        && data.planId is string && data.planId in ['1m', '2m', '3m', '6m', '12m']
+        && data.planLabel is string && data.planLabel.size() >= 1 && data.planLabel.size() <= 40
+        && data.durationDays is int
+        && data.amountInr is int
+        && matchesExactPlanPrice(data)
+        && data.orderRef is string && data.orderRef.size() >= 6 && data.orderRef.size() <= 40
+        && data.orderRef.matches('^MV-[A-Z0-9\\-]{3,36}$')
+        && data.utrNumber is string && data.utrNumber.size() >= 12 && data.utrNumber.size() <= 22
+        && data.utrNumber.matches('^[A-Z0-9]{12,22}$')
+        && data.payerUpiId is string && data.payerUpiId.size() <= 100
+        && data.payerUpiId.matches('^(|[a-zA-Z0-9._\\-]{2,64}@[a-zA-Z0-9]{2,32})$')
+        && data.upiIdUsed is string && data.upiIdUsed.size() >= 5 && data.upiIdUsed.size() <= 100
+        && data.upiIdUsed.matches('^[a-zA-Z0-9._\\-]{2,64}@[a-zA-Z0-9]{2,32}$')
+        && data.status is string && data.status in ['pending', 'approved', 'rejected']
+        && data.adminNotes is string && data.adminNotes.size() <= 500
+        && data.reviewedByUid is string && data.reviewedByUid.size() <= 128
+        && data.reviewedByUid.matches('^(|[a-zA-Z0-9_\\-]+)$')
+        && (!('reviewedAt' in data) || data.reviewedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidUserSubscription(data, userId) {
+      return data.keys().hasAll([
+          'userUid', 'planId', 'planLabel', 'amountInr', 'status',
+          'startsAt', 'expiresAt', 'lastPaymentId', 'updatedByUid', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userUid', 'planId', 'planLabel', 'amountInr', 'status',
+          'startsAt', 'expiresAt', 'lastPaymentId', 'updatedByUid', 'updatedAt'
+        ])
+        && data.userUid is string && data.userUid == userId && isValidId(data.userUid)
+        && data.planId is string && data.planId in ['1m', '2m', '3m', '6m', '12m']
+        && data.planLabel is string && data.planLabel.size() >= 1 && data.planLabel.size() <= 40
+        && data.amountInr is int && data.amountInr >= 0 && data.amountInr <= 9999
+        && data.status is string && data.status in ['active', 'expired', 'revoked']
+        && data.startsAt is timestamp
+        && data.expiresAt is timestamp
+        && data.lastPaymentId is string && data.lastPaymentId.size() <= 128
+        && data.updatedByUid is string && data.updatedByUid == request.auth.uid && isValidId(data.updatedByUid)
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidCuratedStream(data) {
+      return data.keys().hasAll([
+          'title', 'category', 'videoId', 'canonicalUrl', 'recommendedScreens',
+          'isActive', 'createdAt', 'updatedAt', 'createdByUid'
+        ])
+        && data.keys().hasOnly([
+          'title', 'category', 'videoId', 'canonicalUrl', 'recommendedScreens',
+          'isActive', 'createdAt', 'updatedAt', 'createdByUid'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
+        && data.videoId is string && data.videoId.size() == 11 && data.videoId.matches('^[a-zA-Z0-9_\\-]{11}$')
+        && data.canonicalUrl is string && data.canonicalUrl.size() >= 10 && data.canonicalUrl.size() <= 200
+        && data.recommendedScreens is int && data.recommendedScreens >= 1 && data.recommendedScreens <= 110
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp && data.updatedAt == request.time
+        && data.createdByUid is string && isValidId(data.createdByUid);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'photoUrl', 'role', 'status', 'createdAt', 'updatedAt', 'lastLoginAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'photoUrl', 'role', 'status', 'createdAt', 'updatedAt', 'lastLoginAt'
+        ])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.photoUrl is string && data.photoUrl.size() <= 500
+        && data.role is string && data.role in ['member', 'founder']
+        && data.status is string && data.status in ['active', 'suspended']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp && data.updatedAt == request.time
+        && data.lastLoginAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'emailVerified', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'emailVerified', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.emailVerified is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidSavedWorkspace(data, userId) {
+      return data.keys().hasAll([
+          'ownerUid', 'title', 'videoId', 'canonicalUrl', 'screenCount', 'syncEnabled', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'title', 'videoId', 'canonicalUrl', 'screenCount', 'syncEnabled', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerUid is string && data.ownerUid == userId && isValidId(data.ownerUid)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.videoId is string && data.videoId.size() == 11 && data.videoId.matches('^[a-zA-Z0-9_\\-]{11}$')
+        && data.canonicalUrl is string && data.canonicalUrl.size() >= 10 && data.canonicalUrl.size() <= 200
+        && data.screenCount is int && data.screenCount >= 1 && data.screenCount <= 110
+        && data.syncEnabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidSupportMessage(data) {
+      return data.keys().hasAll([
+          'senderUid', 'senderName', 'subject', 'message', 'videoUrl', 'status', 'adminNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'senderUid', 'senderName', 'subject', 'message', 'videoUrl', 'status', 'adminNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.senderUid is string && isValidId(data.senderUid)
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 120
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 2000
+        && data.videoUrl is string && data.videoUrl.size() <= 300
+        && data.status is string && data.status in ['open', 'resolved']
+        && data.adminNotes is string && data.adminNotes.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+          'actorUid', 'action', 'targetCollection', 'targetId', 'summary', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'actorUid', 'action', 'targetCollection', 'targetId', 'summary', 'createdAt'
+        ])
+        && data.actorUid is string && data.actorUid == request.auth.uid && isValidId(data.actorUid)
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 80
+        && data.targetCollection is string && data.targetCollection.size() >= 1 && data.targetCollection.size() <= 60
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 240
+        && data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
+    function isValidAdminRecord(data, adminId) {
+      return data.keys().hasAll(['uid', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'role', 'createdAt'])
+        && data.uid is string && data.uid == adminId && isValidId(data.uid)
+        && data.role is string && data.role in ['founder', 'admin']
+        && data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    // 1. Global App Configuration
+    match /appConfig/{configId} {
+      allow get: if isValidId(configId) && (configId == 'global' || isFounder());
+      allow list: if isFounder();
+      allow create: if isFounder() && isValidId(configId) && isValidAppConfig(incoming());
+      allow update: if isFounder() && isValidId(configId) && isValidAppConfig(incoming());
+      allow delete: if false;
+    }
+
+    // 2. Curated Official Streams
+    match /curatedStreams/{streamId} {
+      allow get: if isValidId(streamId) && (existing().isActive == true || isFounder());
+      allow list: if existing().isActive == true || isFounder();
+      allow create: if isFounder()
+        && isValidId(streamId)
+        && isValidCuratedStream(incoming())
+        && incoming().createdAt == request.time
+        && incoming().createdByUid == request.auth.uid;
+      allow update: if isFounder()
+        && isValidId(streamId)
+        && isValidCuratedStream(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'videoId', 'canonicalUrl', 'recommendedScreens', 'isActive', 'updatedAt'
+        ]);
+      allow delete: if isFounder() && isValidId(streamId);
+    }
+
+    // 3. User Profiles (PII-free) + Isolated Private PII + Saved Workspaces
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isFounder());
+      allow list: if isFounder();
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().lastLoginAt == request.time
+        && incoming().status == 'active'
+        && (incoming().role == 'member' || (incoming().role == 'founder' && isFounder()));
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && (
+          (
+            isFounder()
+            && incoming().lastLoginAt == existing().lastLoginAt
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'role', 'updatedAt'])
+          ) ||
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().status == existing().status
+            && incoming().lastLoginAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoUrl', 'updatedAt', 'lastLoginAt'
+            ])
+          )
+        );
+      allow delete: if false;
+
+      // Isolated PII Subcollection (email)
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && docId == 'info' && (isOwner(userId) || isFounder());
+        allow list: if isFounder();
+        allow create: if isValidId(userId)
+          && isValidId(docId)
+          && docId == 'info'
+          && isOwner(userId)
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().email == request.auth.token.email
+          && incoming().emailVerified == request.auth.token.email_verified;
+        allow update: if isValidId(userId)
+          && isValidId(docId)
+          && docId == 'info'
+          && isOwner(userId)
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().email == request.auth.token.email
+          && incoming().emailVerified == request.auth.token.email_verified
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'email', 'emailVerified', 'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+
+      // User Saved Multi-Screen Workspaces (Master Gate checks parent user status)
+      match /workspaces/{workspaceId} {
+        function parentUserActive() {
+          return exists(/databases/$(database)/documents/users/$(userId))
+            && get(/databases/$(database)/documents/users/$(userId)).data.status == 'active';
+        }
+
+        allow get: if isValidId(userId) && isValidId(workspaceId) && (isOwner(userId) || isFounder());
+        allow list: if isValidId(userId) && (isOwner(userId) || isFounder());
+        allow create: if isValidId(userId)
+          && isValidId(workspaceId)
+          && isValidSavedWorkspace(incoming(), userId)
+          && incoming().createdAt == request.time
+          && (isFounder() || (isOwner(userId) && parentUserActive()));
+        allow update: if isValidId(userId)
+          && isValidId(workspaceId)
+          && isValidSavedWorkspace(incoming(), userId)
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && (isFounder() || (isOwner(userId) && parentUserActive()))
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'videoId', 'canonicalUrl', 'screenCount', 'syncEnabled', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId)
+          && isValidId(workspaceId)
+          && (isFounder() || (isOwner(userId) && parentUserActive()));
+      }
+
+      // User Active Subscription Entitlement (Founder-only write, Owner/Founder read)
+      match /subscription/{subId} {
+        allow get: if isValidId(userId) && isValidId(subId) && subId == 'active' && (isOwner(userId) || isFounder());
+        allow list: if isValidId(userId) && (isOwner(userId) || isFounder());
+        allow create: if isFounder() && isValidId(userId) && isValidId(subId) && subId == 'active' && isValidUserSubscription(incoming(), userId);
+        allow update: if isFounder() && isValidId(userId) && isValidId(subId) && subId == 'active' && isValidUserSubscription(incoming(), userId) && incoming().userUid == existing().userUid;
+        allow delete: if isFounder() && isValidId(userId) && isValidId(subId) && subId == 'active';
+      }
+    }
+
+    // 3b. Direct UPI Subscription Payment Submissions (Deterministic UTR ID prevents replay)
+    match /subscriptionPayments/{paymentId} {
+      allow get: if isValidId(paymentId)
+        && isVerifiedUser()
+        && (existing().userUid == request.auth.uid || isFounder());
+      allow list: if isVerifiedUser()
+        && (existing().userUid == request.auth.uid || isFounder());
+      allow create: if isValidId(paymentId)
+        && isVerifiedUser()
+        && isValidSubscriptionPayment(incoming())
+        && paymentId == 'UTR-' + incoming().utrNumber
+        && incoming().userUid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().adminNotes == ''
+        && incoming().reviewedByUid == ''
+        && !('reviewedAt' in incoming())
+        && incoming().createdAt == request.time
+        && (!exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active');
+      allow update: if isValidId(paymentId)
+        && isFounder()
+        && isValidSubscriptionPayment(incoming())
+        && incoming().userUid == existing().userUid
+        && incoming().planId == existing().planId
+        && incoming().durationDays == existing().durationDays
+        && incoming().amountInr == existing().amountInr
+        && incoming().orderRef == existing().orderRef
+        && incoming().utrNumber == existing().utrNumber
+        && incoming().createdAt == existing().createdAt
+        && incoming().reviewedByUid == request.auth.uid
+        && incoming().reviewedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'adminNotes', 'reviewedByUid', 'reviewedAt', 'updatedAt'
+        ]);
+      allow delete: if isValidId(paymentId) && isFounder();
+    }
+
+    // 4. Support & Feedback Inbox
+    match /supportMessages/{messageId} {
+      allow get: if isValidId(messageId)
+        && isVerifiedUser()
+        && (existing().senderUid == request.auth.uid || isFounder());
+      allow list: if isVerifiedUser()
+        && (existing().senderUid == request.auth.uid || isFounder());
+      allow create: if isValidId(messageId)
+        && isVerifiedUser()
+        && isValidSupportMessage(incoming())
+        && incoming().senderUid == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().adminNotes == ''
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(messageId)
+        && isValidSupportMessage(incoming())
+        && incoming().senderUid == existing().senderUid
+        && incoming().createdAt == existing().createdAt
+        && (
+          isFounder() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'updatedAt'])
+        );
+      allow delete: if isValidId(messageId) && isFounder();
+    }
+
+    // 5. Founder Audit Logs (Append-only for Founder)
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isFounder();
+      allow list: if isFounder();
+      allow create: if isValidId(logId) && isFounder() && isValidAuditLog(incoming());
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // 6. Trusted Admin Registry (Founder-only)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isFounder());
+      allow list: if isFounder();
+      allow create: if isValidId(adminId) && isFounder() && isValidAdminRecord(incoming(), adminId);
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isFounder() && adminId != request.auth.uid;
+    }
+  }
+}
